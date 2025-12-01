@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Cuaca Dinamis</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        // Konfigurasi Tailwind untuk Dark Mode
+        tailwind.config = {
+            darkMode: 'class',
+        }
+    </script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+</head>
+
+<body class="min-h-screen bg-gray-50 dark:bg-gray-900 transition-colors duration-300">
+
+    <div id="app" class="container mx-auto p-4 md:p-8">
+
+        <header class="flex flex-col md:flex-row justify-between items-center mb-8 gap-4">
+            <h1 class="text-3xl font-extrabold text-gray-900 dark:text-white">
+                Dashboard Cuaca
+            </h1>
+
+            <div class="flex items-center space-x-4">
+                
+                <div class="flex items-center border border-gray-300 dark:border-gray-700 rounded-lg p-1 bg-white dark:bg-gray-800">
+                    <button id="toggle-celsius" class="py-1 px-3 text-sm font-semibold rounded-md transition-all duration-200 bg-blue-500 text-white">°C</button>
+                    <button id="toggle-fahrenheit" class="py-1 px-3 text-sm font-semibold rounded-md transition-all duration-200 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700">°F</button>
+                </div>
+
+                <button id="toggle-theme" class="p-2 rounded-full bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-white hover:bg-gray-300 dark:hover:bg-gray-600 transition-all duration-200" title="Toggle Tema">
+                    <i class="fas fa-moon dark:hidden"></i>
+                    <i class="fas fa-sun hidden dark:inline"></i>
+                </button>
+
+                <button id="refresh-button" class="p-2 rounded-full bg-blue-500 text-white hover:bg-blue-600 transition-all duration-200" title="Muat Ulang Data">
+                    <i id="refresh-icon" class="fas fa-redo"></i>
+                </button>
+            </div>
+        </header>
+
+        <div class="relative mb-8 max-w-xl mx-auto">
+            <input type="text" id="search-input" placeholder="Cari cuaca berdasarkan nama kota..."
+                   class="w-full p-3 border border-gray-300 dark:border-gray-700 rounded-lg shadow-md focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-800 text-gray-900 dark:text-white">
+            
+            <ul id="suggestions-list" class="absolute z-10 w-full mt-1 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg shadow-lg hidden">
+                </ul>
+        </div>
+        
+        <div id="favorites-container" class="mb-8 flex flex-wrap gap-2 justify-center">
+            </div>
+        
+        <div id="loading-indicator" class="text-center text-blue-500 mb-8 hidden">
+            <i class="fas fa-spinner fa-spin text-2xl"></i>
+            <p class="mt-2 text-gray-600 dark:text-gray-400">Memuat data cuaca...</p>
+        </div>
+        
+        <div id="current-weather-display" class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-6 md:p-10 mb-8 border border-gray-100 dark:border-gray-700">
+            <div class="flex flex-col md:flex-row justify-between items-start">
+                
+                <div class="mb-4 md:mb-0">
+                    <p id="location-name" class="text-4xl font-bold text-gray-900 dark:text-white">Lokasi</p>
+                    <p id="timestamp" class="text-sm text-gray-500 dark:text-gray-400 mt-1">Diperbarui:</p>
+                    
+                    <div class="flex items-center mt-4">
+                        <p id="current-temp" class="text-7xl font-light text-blue-600 dark:text-blue-400">--</p>
+                        <span id="temp-unit" class="text-3xl font-medium text-blue-600 dark:text-blue-400">C</span>
+                    </div>
+
+                    <div class="flex items-center mt-3">
+                        <i id="weather-icon-main" class="fas fa-question-circle text-gray-500 text-3xl mr-3"></i>
+                        <p id="weather-condition" class="text-xl font-medium text-gray-700 dark:text-gray-300">Memuat...</p>
+                    </div>
+                </div>
+
+                <div class="w-full md:w-1/3 p-4 bg-gray-100 dark:bg-gray-700 rounded-xl mt-4 md:mt-0">
+                    <h3 class="text-lg font-semibold mb-3 text-gray-900 dark:text-white">Detail</h3>
+                    <div class="space-y-2 text-gray-700 dark:text-gray-300">
+                        <div class="flex justify-between items-center">
+                            <span><i class="fas fa-tint mr-2"></i> Kelembaban:</span>
+                            <span id="humidity-value" class="font-bold">--</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span><i class="fas fa-wind mr-2"></i> Kecepatan Angin:</span>
+                            <span id="wind-speed-value" class="font-bold">--</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span><i class="fas fa-tachometer-alt mr-2"></i> Tekanan:</span>
+                            <span id="pressure-value" class="font-bold">--</span>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <h2 class="text-2xl font-bold mb-4 text-gray-900 dark:text-white">Prakiraan 5 Hari</h2>
+        <div id="forecast-container" class="flex overflow-x-auto space-x-4 pb-4">
+            <p class="text-gray-500 dark:text-gray-400">Memuat prakiraan...</p>
+        </div>
+    </div>
+
+    <script>
+        // *** KONFIGURASI APLIKASI - DIUBAH SESUAI EMAIL ANDA ***
+        const API_KEY = "ded61490bf1d58de9cc471ec4a43cb54";
+        const DEFAULT_CITY = "Jakarta";
+        const API_BASE = "https://api.openweathermap.org/data/2.5/";
+
+        // *** STATE GLOBAL ***
+        let currentCity = DEFAULT_CITY;
+        let isCelsius = true;
+        let favorites = JSON.parse(localStorage.getItem('weatherFavorites')) || ["London", "Tokyo"];
+
+        // *** ELEMEN DOM ***
+        const app = document.getElementById('app');
+        const body = document.body;
+        const toggleThemeBtn = document.getElementById('toggle-theme');
+        const toggleCBtn = document.getElementById('toggle-celsius');
+        const toggleFBtn = document.getElementById('toggle-fahrenheit');
+        const refreshBtn = document.getElementById('refresh-button');
+        const refreshIcon = document.getElementById('refresh-icon');
+        const searchInput = document.getElementById('search-input');
+        const loadingIndicator = document.getElementById('loading-indicator');
+        const suggestionsList = document.getElementById('suggestions-list');
+        const favoritesContainer = document.getElementById('favorites-container');
+        
+        // *** FUNGSI UTILITY ***
+        
+        // Konversi Kelvin ke C atau F
+        function convertTemperature(kelvin) {
+            const celsius = kelvin - 273.15;
+            if (isCelsius) {
+                return Math.round(celsius);
+            } else {
+                const fahrenheit = (celsius * 9/5) + 32;
+                return Math.round(fahrenheit);
+            }
+        }
+        
+        // Konversi kode ikon cuaca ke Font Awesome (Contoh Mapping Sederhana)
+        function getWeatherIconClass(iconCode) {
+            const mapping = {
+                '01d': 'fa-sun text-yellow-500', // clear sky day
+                '01n': 'fa-moon text-indigo-500', // clear sky night
+                '02d': 'fa-cloud-sun text-yellow-400', // few clouds day
+                '02n': 'fa-cloud-moon text-indigo-400', // few clouds night
+                '03d': 'fa-cloud text-gray-500', // scattered clouds
+                '04d': 'fa-cloud-meatball text-gray-600', // broken clouds
+                '09d': 'fa-cloud-showers-heavy text-blue-500', // shower rain
+                '10d': 'fa-cloud-sun-rain text-blue-400', // rain day
+                '11d': 'fa-bolt text-yellow-600', // thunderstorm
+                '13d': 'fa-snowflake text-cyan-400', // snow
+                '50d': 'fa-smog text-gray-400', // mist
+            };
+            return mapping[iconCode] || 'fa-question-circle text-gray-500';
+        }
+
+        // *** FUNGSI API ***
+
+        async function fetchWeatherData(city) {
+            
+            loadingIndicator.classList.remove('hidden');
+            refreshIcon.classList.add('animate-spin');
+            
+            try {
+                // 1. Fetch Cuaca Saat Ini
+                const currentRes = await fetch(`${API_BASE}weather?q=${city}&appid=${API_KEY}`);
+                const currentData = await currentRes.json();
+                
+                if (currentData.cod !== 200) throw new Error(currentData.message);
+                
+                // 2. Fetch Prakiraan 5 Hari
+                const forecastRes = await fetch(`${API_BASE}forecast?q=${city}&appid=${API_KEY}`);
+                const forecastData = await forecastRes.json();
+                
+                if (forecastData.cod !== '200') throw new Error(forecastData.message);
+                
+                // Update tampilan
+                renderCurrentWeather(currentData);
+                renderFiveDayForecast(forecastData);
+                
+                currentCity = currentData.name; // Set kota saat ini jika berhasil
+
+            } catch (error) {
+                alert(`Gagal mengambil data cuaca untuk ${city}. Pastikan nama kota benar dan API Key Anda sudah aktif.`);
+            } finally {
+                loadingIndicator.classList.add('hidden');
+                refreshIcon.classList.remove('animate-spin');
+            }
+        }
+
+        // *** FUNGSI RENDER ***
+        
+        function renderCurrentWeather(data) {
+            document.getElementById('location-name').textContent = `${data.name}, ${data.sys.country}`;
+            document.getElementById('timestamp').textContent = `Diperbarui: ${new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}`;
+            
+            const temp = convertTemperature(data.main.temp);
+            const unit = isCelsius ? 'C' : 'F';
+            
+            document.getElementById('current-temp').textContent = temp + '°';
+            document.getElementById('temp-unit').textContent = unit;
+            
+            const mainIconElement = document.getElementById('weather-icon-main');
+            mainIconElement.className = `fas ${getWeatherIconClass(data.weather[0].icon)} text-3xl mr-3`;
+            document.getElementById('weather-condition').textContent = data.weather[0].description.replace(/\b\w/g, l => l.toUpperCase());
+
+            document.getElementById('humidity-value').textContent = `${data.main.humidity}%`;
+            document.getElementById('wind-speed-value').textContent = `${(data.wind.speed * 3.6).toFixed(1)} km/h`; // m/s ke km/h
+            document.getElementById('pressure-value').textContent = `${data.main.pressure} hPa`;
+        }
+
+        function renderFiveDayForecast(data) {
+            const forecastContainer = document.getElementById('forecast-container');
+            forecastContainer.innerHTML = '';
+            
+            const dailyForecasts = {};
+            const today = new Date().getDay();
+
+            // Memfilter dan mengelompokkan data per hari (ambil 1 data per hari, dan tentukan min/max global per hari)
+            data.list.forEach(item => {
+                const date = new Date(item.dt * 1000);
+                const dayKey = date.toLocaleDateString('id-ID', { weekday: 'short' });
+                
+                // Hanya proses hari ke depan (bukan hari ini)
+                if (date.getDay() !== today) {
+                    if (!dailyForecasts[dayKey]) {
+                        // Inisialisasi hari
+                        dailyForecasts[dayKey] = { min: item.main.temp_min, max: item.main.temp_max, icon: item.weather[0].icon, description: item.weather[0].description };
+                    } else {
+                        // Update min/max untuk hari tersebut
+                        dailyForecasts[dayKey].min = Math.min(dailyForecasts[dayKey].min, item.main.temp_min);
+                        dailyForecasts[dayKey].max = Math.max(dailyForecasts[dayKey].max, item.main.temp_max);
+                    }
+                    // Jika jam 12:00, gunakan ikon dan deskripsi ini sebagai representasi hari
+                    if (item.dt_txt.includes("12:00:00")) {
+                        dailyForecasts[dayKey].icon = item.weather[0].icon;
+                        dailyForecasts[dayKey].description = item.weather[0].description;
+                    }
+                }
+            });
+
+            // Hanya tampilkan 5 hari ke depan
+            Object.keys(dailyForecasts).slice(0, 5).forEach(dayKey => {
+                const dayData = dailyForecasts[dayKey];
+                
+                const tempMax = convertTemperature(dayData.max);
+                const tempMin = convertTemperature(dayData.min);
+                const iconClass = getWeatherIconClass(dayData.icon);
+                const description = dayData.description.replace(/\b\w/g, l => l.toUpperCase());
+
+                const dayCard = document.createElement('div');
+                dayCard.className = 'flex-shrink-0 w-40 text-center p-4 bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-100 dark:border-gray-700';
+                dayCard.innerHTML = `
+                    <p class="font-bold text-sm text-gray-900 dark:text-white">${dayKey}</p>
+                    <i class="fas ${iconClass} text-3xl my-3"></i>
+                    <p class="text-xs text-gray-600 dark:text-gray-400">${description}</p>
+                    <p class="mt-2 text-lg">
+                        <span class="font-bold text-gray-900 dark:text-white">${tempMax}°</span> / 
+                        <span class="text-gray-500">${tempMin}°</span>
+                    </p>
+                `;
+                forecastContainer.appendChild(dayCard);
+            });
+        }
+
+        function renderFavorites() {
+            favoritesContainer.innerHTML = '';
+            favorites.forEach(city => {
+                const btn = document.createElement('button');
+                btn.textContent = city;
+                btn.className = 'py-1 px-3 text-sm rounded-full bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-200 hover:bg-blue-200 dark:hover:bg-blue-800 transition-colors duration-200';
+                btn.onclick = () => fetchWeatherData(city);
+                favoritesContainer.appendChild(btn);
+            });
+        }
+        
+        // *** FUNGSI EVENT HANDLERS ***
+        
+        // TEMA
+        function handleThemeToggle() {
+            body.classList.toggle('dark');
+            localStorage.setItem('theme', body.classList.contains('dark') ? 'dark' : 'light');
+        }
+
+        // SATUAN SUHU
+        function handleUnitToggle(isC) {
+            isCelsius = isC;
+            
+            // Update UI tombol
+            toggleCBtn.className = `py-1 px-3 text-sm font-semibold rounded-md transition-all duration-200 ${isC ? 'bg-blue-500 text-white' : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'}`;
+            toggleFBtn.className = `py-1 px-3 text-sm font-semibold rounded-md transition-all duration-200 ${!isC ? 'bg-blue-500 text-white' : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'}`;
+            
+            // Muat ulang data (atau render ulang dengan data yang sudah ada)
+            fetchWeatherData(currentCity); 
+        }
+
+        // PENCARIAN & AUTOKOMPLIT (Menggunakan simulasi)
+        function handleSearchInput() {
+            const query = searchInput.value.trim();
+            suggestionsList.innerHTML = '';
+            
+            if (query.length < 2) {
+                suggestionsList.classList.add('hidden');
+                return;
+            }
+            
+            // --- SIMULASI AUTOKOMPLIT (Di aplikasi nyata, panggil API Geocoding) ---
+            // Karena tidak ada endpoint autocompletion gratis yang sederhana, kita simulasikan
+            const mockCities = ["Jakarta", "Bandung", "Surabaya", "London", "Tokyo", "New York", "Paris"];
+            const filtered = mockCities.filter(c => c.toLowerCase().includes(query.toLowerCase()));
+            
+            if (filtered.length > 0) {
+                suggestionsList.classList.remove('hidden');
+                filtered.forEach(city => {
+                    const li = document.createElement('li');
+                    li.textContent = city;
+                    li.className = 'p-2 hover:bg-gray-100 dark:hover:bg-gray-600 cursor-pointer text-gray-900 dark:text-white';
+                    li.onclick = () => {
+                        searchInput.value = city;
+                        suggestionsList.classList.add('hidden');
+                        fetchWeatherData(city);
+                    };
+                    suggestionsList.appendChild(li);
+                });
+            } else {
+                suggestionsList.classList.add('hidden');
+            }
+        }
+        
+        // Tambahkan kota ke favorit
+        function handleCitySearch(event) {
+            if (event.key === 'Enter') {
+                const city = searchInput.value.trim();
+                if (city) {
+                    fetchWeatherData(city).then(() => {
+                        // Tambahkan ke favorit hanya jika fetch berhasil
+                        if (!favorites.includes(city)) {
+                            favorites.push(city);
+                            localStorage.setItem('weatherFavorites', JSON.stringify(favorites));
+                            renderFavorites();
+                        }
+                    });
+                    suggestionsList.classList.add('hidden');
+                }
+            }
+        }
+
+        // *** INIT & LISTENERS ***
+        
+        function initApp() {
+            // 1. Inisialisasi Tema
+            if (localStorage.getItem('theme') === 'dark' || (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                body.classList.add('dark');
+            }
+
+            // 2. Muat Data Awal
+            fetchWeatherData(currentCity);
+            
+            // 3. Render Favorit
+            renderFavorites();
+
+            // 4. Real-time Update (setiap 5 menit)
+            setInterval(() => {
+                fetchWeatherData(currentCity);
+            }, 5 * 60 * 1000); // 5 menit
+
+            // 5. Tambahkan Event Listeners
+            toggleThemeBtn.addEventListener('click', handleThemeToggle);
+            toggleCBtn.addEventListener('click', () => handleUnitToggle(true));
+            toggleFBtn.addEventListener('click', () => handleUnitToggle(false));
+            refreshBtn.addEventListener('click', () => fetchWeatherData(currentCity));
+            searchInput.addEventListener('input', handleSearchInput);
+            searchInput.addEventListener('keypress', handleCitySearch);
+            
+            // Inisialisasi unit suhu default
+            handleUnitToggle(true); 
+        }
+
+        // Jalankan aplikasi saat dokumen dimuat
+        document.addEventListener('DOMContentLoaded', initApp);
+
+    </script>
+</body>
+</html>
